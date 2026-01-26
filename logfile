@@ -1,0 +1,2 @@
+2026-01-21 13:24:43.728 GMT [19488] FATAL:  lock file "postmaster.pid" already exists
+2026-01-21 13:24:43.728 GMT [19488] HINT:  Is another postmaster (PID 19071) running in data directory "/usr/local/var/postgresql@14"?

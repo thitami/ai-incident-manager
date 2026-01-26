@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+asyncpg
+pydantic
+alembic
+celery[redis]
+redis
+openai
+python-dotenv
+SQLAlchemy==2.0.22
+asyncpg
