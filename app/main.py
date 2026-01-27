@@ -5,7 +5,7 @@ from sqlalchemy.future import select
 from datetime import datetime
 from app.models.incident import Incident
 from app.schemas.incident import IncidentCreate, IncidentRead
-from app.db.session import get_db, AsyncSessionLocal
+from app.db.session import async_session, get_db
 from app.ai import generate_summary
 import asyncio
 

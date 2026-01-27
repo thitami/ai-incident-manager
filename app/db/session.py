@@ -1,16 +1,23 @@
+# app/db/session.py
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker
+from app.config import DATABASE_URL
 
-DATABASE_URL = "sqlite+aiosqlite:///./test.db"  # Async SQLite DB for tests
+# Create async engine using DATABASE_URL from config
 async_engine = create_async_engine(DATABASE_URL, echo=True)
 
+# Create session factory
 AsyncSessionLocal = sessionmaker(
-    async_engine, class_=AsyncSession, expire_on_commit=False
+    bind=async_engine,
+    class_=AsyncSession,
+    expire_on_commit=False
 )
 
-Base = declarative_base()
+# Session factory for dependency injection
+def async_session():
+    return AsyncSessionLocal()
 
-# Async generator for FastAPI Depends
 async def get_db():
+    """Dependency for getting database session"""
     async with AsyncSessionLocal() as session:
         yield session
