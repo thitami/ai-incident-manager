@@ -1,12 +1,16 @@
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.orm import sessionmaker, declarative_base
 
-DATABASE_URL = "postgresql+asyncpg://thitami@localhost/ai_incidents"
+DATABASE_URL = "sqlite+aiosqlite:///./test.db"  # Async SQLite DB for tests
+async_engine = create_async_engine(DATABASE_URL, echo=True)
 
-# Engine and async sessionmaker
-engine = create_async_engine(DATABASE_URL, echo=True)
-async_session = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+AsyncSessionLocal = sessionmaker(
+    async_engine, class_=AsyncSession, expire_on_commit=False
+)
 
-# Dependency for FastAPI
-async def get_async_session() -> AsyncSession:
-    async with async_session() as session:
+Base = declarative_base()
+
+# Async generator for FastAPI Depends
+async def get_db():
+    async with AsyncSessionLocal() as session:
         yield session

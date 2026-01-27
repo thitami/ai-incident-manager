@@ -1,0 +1,39 @@
+name: Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        run: |
+          pytest --cov=app tests/
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+  ```
+  
+  ## 4. **Code Quality Tools**
+  
+  ### requirements-dev.txt
+  ```
+  pytest==8.3.4
+  pytest-asyncio==0.24.0
+  pytest-cov==6.0.0
+  black==24.10.0
+  flake8==7.1.1
+  mypy==1.13.0

@@ -1,5 +1,6 @@
 # app/schemas/incident.py
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from typing import Optional
 from datetime import datetime
 
@@ -16,5 +17,6 @@ class IncidentRead(BaseModel):
     ai_summary: Optional[str]
     created_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(
+        from_attributes=True  # replaces orm_mode in Pydantic v2
+    )

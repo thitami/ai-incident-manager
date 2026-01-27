@@ -1,80 +1,66 @@
 # app/main.py
-from fastapi import FastAPI, Depends, BackgroundTasks, HTTPException
+from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from app.db.session import async_session
+from sqlalchemy.future import select
+from datetime import datetime
 from app.models.incident import Incident
 from app.schemas.incident import IncidentCreate, IncidentRead
-from app.ai.summaries import generate_summary
+from app.db.session import get_db, AsyncSessionLocal
+from app.ai import generate_summary
+import asyncio
 
-app = FastAPI()
 
-async def get_db() -> AsyncSession:
-    async with async_session() as session:
-        yield session
+app = FastAPI(title="AI Incident Manager")
 
-# Background task function to update incident with AI summary
-async def update_incident_summary(incident_id: int, title: str, description: str):
-    """Background task to generate and save AI summary"""
-    try:
-        # Generate the summary
-        summary = await generate_summary(title, description)
-
-        # Import here to allow test mocking
-        from app.db.session import async_session as get_session
-
-        # Create a new session for the background task
-        async with get_session() as session:
-            async with session.begin():
-                result = await session.execute(
-                    select(Incident).where(Incident.id == incident_id)
-                )
-                incident = result.scalar_one_or_none()
-                if incident:
-                    incident.ai_summary = summary
-                    # Commit happens automatically at end of session.begin() context
-    except Exception as e:
-        # Log the error but don't crash the app
-        print(f"Error updating incident summary: {e}")
-        import traceback
-        traceback.print_exc()
+# -----------------------------
+# CRUD Routes
+# -----------------------------
 
 @app.post("/incidents/", response_model=IncidentRead)
-async def create_incident_endpoint(
+async def create_incident(
     incident: IncidentCreate,
-    background_tasks: BackgroundTasks,
-    db: AsyncSession = Depends(get_db)
+    session: AsyncSession = Depends(get_db)
 ):
-    new_incident = Incident(**incident.model_dump())
-    db.add(new_incident)
-    await db.commit()
-    await db.refresh(new_incident)
-
-    incident_id = new_incident.id
-
-    # Schedule background task AFTER commit
-    background_tasks.add_task(
-        update_incident_summary,
-        incident_id,
-        new_incident.title,
-        new_incident.description
+    new_incident = Incident(
+        title=incident.title,
+        description=incident.description,
+        severity=incident.severity,
+        created_at=datetime.utcnow(),
+        ai_summary=None
     )
+    session.add(new_incident)
+    await session.commit()
+    await session.refresh(new_incident)
     return new_incident
 
 @app.get("/incidents/", response_model=list[IncidentRead])
-async def list_incidents(db: AsyncSession = Depends(get_db)):
-    """List all incidents"""
-    result = await db.execute(select(Incident))
+async def list_incidents(session: AsyncSession = Depends(get_db)):
+    result = await session.execute(select(Incident))
     incidents = result.scalars().all()
     return incidents
 
 @app.get("/incidents/{incident_id}", response_model=IncidentRead)
-async def get_incident(incident_id: int, db: AsyncSession = Depends(get_db)):
-    """Get a single incident by ID"""
-    result = await db.execute(
-        select(Incident).where(Incident.id == incident_id)
-    )
-    incident = result.scalar_one_or_none()
+async def get_incident(incident_id: int, session: AsyncSession = Depends(get_db)):
+    result = await session.execute(select(Incident).where(Incident.id == incident_id))
+    incident = result.scalars().first()
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
     return incident
+
+@app.post("/incidents/{incident_id}/summarize")
+async def summarize_incident(incident_id: int, session: AsyncSession = Depends(get_db)):
+    result = await session.execute(select(Incident).where(Incident.id == incident_id))
+    incident = result.scalars().first()
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    async def run_summary():
+        async with AsyncSessionLocal() as bg_session:  # <-- NEW session
+            incident_in_bg = await bg_session.get(Incident, incident_id)
+            incident_in_bg.ai_summary = await generate_summary(incident.description)
+            bg_session.add(incident_in_bg)
+            await bg_session.commit()
+
+    asyncio.create_task(run_summary())
+    return {"message": "AI summary started in background"}
+
